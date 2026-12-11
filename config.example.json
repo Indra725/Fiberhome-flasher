@@ -1,0 +1,10 @@
+{
+  "ont_ip": "192.168.1.1",
+  "username": "admin",
+  "password": "",
+  "login_path": "/login.cgi",
+  "backup_path": "/backupsettings.conf",
+  "upload_path": "/upload.cgi",
+  "upload_field": "filename",
+  "timeout_seconds": 30
+}

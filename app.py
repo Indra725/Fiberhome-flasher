@@ -1,0 +1,171 @@
+"""GUI Windows FiberHome Firmware Flasher (Tkinter, tanpa dependensi GUI)."""
+import os
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, scrolledtext, simpledialog
+
+from flasher import (OntClient, find_form, inspect_firmware, load_config,
+                     login_webui, upload_via_discovered_form)
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("FiberHome Firmware Flasher - DaffiyaNet")
+        self.geometry("640x520")
+        self.config_data = load_config()
+        self.firmware = None
+        self.backup_done = False
+
+        tk.Label(self, text="IP ONT:").grid(row=0, column=0, sticky="e", padx=6, pady=4)
+        self.ip_entry = tk.Entry(self, width=22)
+        self.ip_entry.insert(0, self.config_data["ont_ip"])
+        self.ip_entry.grid(row=0, column=1, sticky="w")
+
+        tk.Label(self, text="Username:").grid(row=1, column=0, sticky="e", padx=6, pady=4)
+        self.user_entry = tk.Entry(self, width=22)
+        self.user_entry.insert(0, self.config_data["username"])
+        self.user_entry.grid(row=1, column=1, sticky="w")
+
+        tk.Label(self, text="Password:").grid(row=2, column=0, sticky="e", padx=6, pady=4)
+        self.pass_entry = tk.Entry(self, width=22, show="*")
+        self.pass_entry.grid(row=2, column=1, sticky="w")
+
+        tk.Button(self, text="1. Cek Koneksi", command=self.on_check).grid(row=3, column=0, padx=6, pady=6)
+        tk.Button(self, text="2. Backup Config Dulu", command=self.on_backup).grid(row=3, column=1, padx=6, pady=6)
+        tk.Button(self, text="3. Pilih File Firmware", command=self.on_pick).grid(row=4, column=0, padx=6, pady=6)
+        self.flash_btn = tk.Button(
+            self, text="4. FLASH FIRMWARE", command=self.on_flash,
+            state="disabled", bg="#b00020", fg="white",
+        )
+        self.flash_btn.grid(row=4, column=1, padx=6, pady=6)
+        tk.Button(self, text="Deteksi Form Upload di ONT", command=self.on_detect).grid(row=5, column=0, padx=6, pady=6)
+        tk.Button(self, text="Upload Konfigurasi", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
+
+        self.log = scrolledtext.ScrolledText(self, height=20, width=78)
+        self.log.grid(row=6, column=0, columnspan=2, padx=6, pady=6)
+        self.say("Peringatan: cocokkan model + versi hardware di stiker unit dengan file firmware.")
+        self.say("Urutan wajib: cek koneksi -> backup config -> pilih firmware -> flash.")
+
+    def say(self, text):
+        self.log.insert("end", text + "\n")
+        self.log.see("end")
+
+    def client(self):
+        cfg = dict(self.config_data)
+        cfg["ont_ip"] = self.ip_entry.get().strip()
+        cfg["username"] = self.user_entry.get().strip()
+        cfg["password"] = self.pass_entry.get()
+        return OntClient(cfg)
+
+    def run_async(self, fn):
+        threading.Thread(target=fn, daemon=True).start()
+
+    def on_check(self):
+        def job():
+            try:
+                ok = self.client().check_connection()
+                self.say("Koneksi ke ONT: " + ("OK" if ok else "tidak merespons normal"))
+            except Exception as exc:
+                self.say(f"Koneksi gagal: {exc}")
+        self.run_async(job)
+
+    def on_backup(self):
+        dest = filedialog.asksaveasfilename(
+            title="Simpan backup config", defaultextension=".conf",
+            initialfile="backup_config_fiberhome.conf",
+        )
+        if not dest:
+            return
+
+        def job():
+            try:
+                client = self.client()
+                client.login()
+                client.backup_config(dest)
+                self.backup_done = True
+                self.say(f"Backup config tersimpan: {dest}")
+                self.refresh_flash()
+            except Exception as exc:
+                self.say(f"Backup gagal: {exc}")
+        self.run_async(job)
+
+    def on_pick(self):
+        path = filedialog.askopenfilename(title="Pilih file firmware FiberHome")
+        if not path:
+            return
+        try:
+            self.firmware = inspect_firmware(path)
+            self.say(f"Firmware: {os.path.basename(path)}")
+            self.say(f"Ukuran: {self.firmware.size} byte")
+            self.say(f"SHA-256: {self.firmware.sha256}")
+            self.refresh_flash()
+        except Exception as exc:
+            messagebox.showerror("File ditolak", str(exc))
+
+    def refresh_flash(self):
+        ready = self.backup_done and self.firmware is not None
+        self.flash_btn.config(state="normal" if ready else "disabled")
+
+    def on_flash(self):
+        model = simpledialog.askstring(
+            "Konfirmasi terakhir",
+            "Ketik model unit persis seperti di stiker (contoh: HG6145F1):",
+        )
+        if not model:
+            return
+        if not messagebox.askyesno(
+            "Flash firmware?",
+            f"Model: {model}\nFile: {os.path.basename(self.firmware.path)}\n"
+            f"SHA-256: {self.firmware.sha256}\n\n"
+            "Jangan matikan listrik selama proses. Lanjut?",
+        ):
+            return
+
+        def job():
+            try:
+                client = self.client()
+                self.say("Login: " + login_webui(client))
+                self.say("Meng-upload firmware lewat form Local Upgrade unit ini...")
+                result = upload_via_discovered_form(client, "firmware", self.firmware.path)
+                self.say("Upload selesai. Respons ONT: " + result)
+                self.say("Tunggu ONT restart sendiri, jangan cabut listrik.")
+            except Exception as exc:
+                self.say(f"Flash gagal: {exc}")
+        self.run_async(job)
+
+
+    def on_detect(self):
+        def job():
+            try:
+                client = self.client()
+                self.say("Login: " + login_webui(client))
+                _, forms = find_form(client, "firmware")
+                if not forms:
+                    self.say("Tidak ada form upload ditemukan. Menu mungkin dikunci level akun/firmware.")
+                for f in forms:
+                    self.say(f"Form {f.kind}: {f.action} (field {f.file_field})")
+            except Exception as exc:
+                self.say(f"Deteksi gagal: {exc}")
+        self.run_async(job)
+
+    def on_upload_config(self):
+        path = filedialog.askopenfilename(title="Pilih file konfigurasi FiberHome")
+        if not path:
+            return
+        if not messagebox.askyesno("Upload konfigurasi?",
+                f"File: {os.path.basename(path)}\nONT akan restart setelah restore. Lanjut?"):
+            return
+        def job():
+            try:
+                client = self.client()
+                self.say("Login: " + login_webui(client))
+                result = upload_via_discovered_form(client, "config", path)
+                self.say("Upload konfigurasi selesai. Respons ONT: " + result)
+            except Exception as exc:
+                self.say(f"Upload konfigurasi gagal: {exc}")
+        self.run_async(job)
+
+
+if __name__ == "__main__":
+    App().mainloop()
