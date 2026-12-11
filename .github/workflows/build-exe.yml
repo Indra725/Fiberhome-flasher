@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -15,8 +17,15 @@ jobs:
         run: pip install -r requirements.txt pyinstaller
       - name: Build exe
         run: pyinstaller --onefile --windowed --name FiberHomeFlasher --paths . app.py
-      - name: Upload exe
+      - name: Upload exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: FiberHomeFlasher-exe
           path: dist/FiberHomeFlasher.exe
+      - name: Publish exe to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v5-rp4742
+          name: FiberHome Flash & Unlock v5 (RP4742)
+          body: Aplikasi Windows untuk flash firmware, upload konfigurasi, cek unlock menu, investigasi RP4742, laporan kompatibilitas, dan inspeksi file config ONT FiberHome.
+          files: dist/FiberHomeFlasher.exe
