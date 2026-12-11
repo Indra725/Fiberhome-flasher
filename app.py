@@ -291,5 +291,14 @@ class App(tk.Tk):
         self.run_async(job)
 
 
+def startup_log(msg):
+    try:
+        with open("fiberhomeflasher_startup.log", "a", encoding="utf-8") as fh:
+            fh.write(msg + "\n")
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    startup_log("start")
     App().mainloop()
