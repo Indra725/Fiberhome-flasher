@@ -79,6 +79,27 @@ class App(tk.Tk):
     def run_async(self, fn):
         threading.Thread(target=fn, daemon=True).start()
 
+
+    def on_telnet_connect(self):
+        from telnet_client import TelnetClient
+        ip = self.ip_entry.get().strip()
+        port = int(self.telnet_port.get().strip() or "23")
+        self.telnet = TelnetClient(lambda t: self.after(0, self.say, t.rstrip()),
+                                   lambda st: self.after(0, self.telnet_status.config, text=st))
+        self.telnet.connect(ip, port)
+        self.say(f"Telnet menghubungi {ip}:{port}, login manual di terminal.")
+
+    def on_telnet_disconnect(self):
+        if self.telnet:
+            self.telnet.disconnect()
+            self.telnet = None
+
+    def on_telnet_send(self):
+        cmd = self.telnet_cmd.get().strip()
+        if self.telnet and cmd:
+            self.telnet.send_line(cmd)
+            self.telnet_cmd.delete(0, "end")
+
     def on_check(self):
         def job():
             try:
