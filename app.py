@@ -31,7 +31,7 @@ class App(tk.Tk):
         self.pass_entry = tk.Entry(self, width=22, show="*")
         self.pass_entry.grid(row=2, column=1, sticky="w")
 
-        tk.Button(self, text="1. CEK PORT & MENU UNIT", command=self.on_diag).grid(row=3, column=0, padx=6, pady=6)
+        tk.Button(self, text="1. CEK PORT + UNLOCK MENU", command=self.on_diag).grid(row=3, column=0, padx=6, pady=6)
         tk.Button(self, text="INVESTIGASI RP4772 (menu+ACL+endpoint)", command=self.on_probe, bg="#6a1b9a", fg="white").grid(row=3, column=1, padx=6, pady=6)
         tk.Button(self, text="3. Pilih File Firmware", command=self.on_pick).grid(row=4, column=0, padx=6, pady=6)
         self.flash_btn = tk.Button(
@@ -39,7 +39,7 @@ class App(tk.Tk):
             state="disabled", bg="#b00020", fg="white",
         )
         self.flash_btn.grid(row=4, column=1, padx=6, pady=6)
-        tk.Button(self, text="CEK UNLOCK MENU MODEM", command=self.on_unlock, bg="#1565c0", fg="white").grid(row=5, column=0, padx=6, pady=6)
+        tk.Button(self, text="OPSI 6: TELNET RECOVERY", command=self.on_access_recovery, bg="#ef6c00", fg="white").grid(row=5, column=0, padx=6, pady=6)
         tk.Button(self, text="UPLOAD KONFIGURASI", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
 
         tk.Button(self, text="DETEKSI PERANGKAT", command=self.on_detect_device, bg="#2e7d32", fg="white").grid(row=6, column=0, padx=6, pady=6)
@@ -174,6 +174,10 @@ class App(tk.Tk):
             from diag import diagnose
             ip = self.ip_entry.get().strip()
             self.say(diagnose(ip)["laporan"])
+            from unlock import check_unlock
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            self.say(check_unlock(client)["laporan"])
         self.run_async(job)
 
 
@@ -227,6 +231,17 @@ class App(tk.Tk):
             if model == "TIDAK DIKETAHUI":
                 model = None
             self.say(firmware_report(path, model)["laporan"])
+        self.run_async(job)
+
+
+    def on_access_recovery(self):
+        def job():
+            from access_recovery import analyze_access
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            result = analyze_access(client, self.ip_entry.get().strip())
+            self.say(result["laporan"])
+            self.say("Log: log_access_recovery.txt")
         self.run_async(job)
 
     def on_unlock(self):
