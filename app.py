@@ -43,7 +43,7 @@ class App(tk.Tk):
         tk.Button(self, text="UPLOAD KONFIGURASI", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
 
         tk.Button(self, text="DETEKSI PERANGKAT", command=self.on_detect_device, bg="#2e7d32", fg="white").grid(row=6, column=0, padx=6, pady=6)
-        tk.Button(self, text="CEK FIRMWARE + KOMPATIBILITAS", command=self.on_firmware_check).grid(row=6, column=1, padx=6, pady=6)
+        tk.Button(self, text="ACL MANAGER + ANALISIS FIRMWARE", command=self.on_firmware_check).grid(row=6, column=1, padx=6, pady=6)
 
         # --- Terminal Telnet (administrasi perangkat milik pengguna) ---
         tk.Label(self, text="Port Telnet:").grid(row=7, column=0, sticky="e", padx=6, pady=4)
@@ -242,6 +242,26 @@ class App(tk.Tk):
             result = analyze_access(client, self.ip_entry.get().strip())
             self.say(result["laporan"])
             self.say("Log: log_access_recovery.txt")
+            from acl_manager import acl_report
+            self.say(acl_report(client))
+        self.run_async(job)
+
+
+    def on_acl_manager(self):
+        def job():
+            from acl_manager import acl_report
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            self.say(acl_report(client))
+        self.run_async(job)
+
+    def on_firmware_analyze(self):
+        path = filedialog.askopenfilename(title="Pilih file firmware untuk dianalisis")
+        if not path:
+            return
+        def job():
+            from firmware_analyzer import analyze_firmware
+            self.say(analyze_firmware(path)["laporan"])
         self.run_async(job)
 
     def on_unlock(self):
