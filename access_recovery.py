@@ -55,3 +55,29 @@ def analyze_access(client, ip, log_path="log_access_recovery.txt"):
         fh.write(report + "\n\n")
     return {"model": info["model"], "firmware": info["firmware"],
             "telnet": telnet_state, "aktivasi": activation, "laporan": report}
+
+
+def analyze_config_access(config_path):
+    """Analisis konfigurasi firmware (file usrconfig ekspor unit sendiri).
+
+    Membaca node ACL/layanan untuk menentukan apakah Telnet diatur di
+    konfigurasi dan metode aktivasi resmi apa yang kompatibel.
+    Hanya membaca, tidak mengubah file.
+    """
+    from config_inspect import inspect_usrconfig
+    info = inspect_usrconfig(config_path)
+    acl = info["acl_layanan"]
+    has_acl = any("X_FH_ACL" in ln for ln in acl)
+    return {
+        "acl_di_config": has_acl,
+        "baris_acl": acl,
+        "metode": ("ACL diatur di konfigurasi; aktivasi resmi lewat "
+                   "Security > ACL Settings akun resmi" if has_acl
+                   else "UNKNOWN (node ACL tidak ditemukan di config ini)"),
+        "laporan": "\n".join([
+            "Firmware Reverse Analysis (config ekspor unit):",
+            f"  Baris UCI: {info['baris_uci']}",
+            *[f"  {ln}" for ln in acl],
+            f"  Metode akses: {'ACL config terdeteksi' if has_acl else 'UNKNOWN'}",
+        ]),
+    }
