@@ -44,8 +44,24 @@ class App(tk.Tk):
 
         tk.Button(self, text="LAPORAN KOMPATIBILITAS", command=self.on_compat).grid(row=6, column=0, padx=6, pady=6)
         tk.Button(self, text="INSPEKSI FILE CONFIG", command=self.on_inspect_config).grid(row=6, column=1, padx=6, pady=6)
+
+        # --- Terminal Telnet (administrasi perangkat milik pengguna) ---
+        tk.Label(self, text="Port Telnet:").grid(row=7, column=0, sticky="e", padx=6, pady=4)
+        self.telnet_port = tk.Entry(self, width=8)
+        self.telnet_port.insert(0, "23")
+        self.telnet_port.grid(row=7, column=1, sticky="w")
+        self.telnet_status = tk.Label(self, text="DISCONNECTED")
+        self.telnet_status.grid(row=7, column=1, sticky="e")
+        tk.Button(self, text="Connect Telnet", command=self.on_telnet_connect).grid(row=8, column=0, padx=6, pady=4)
+        tk.Button(self, text="Disconnect", command=self.on_telnet_disconnect).grid(row=8, column=1, padx=6, pady=4)
+        self.telnet_cmd = tk.Entry(self, width=60)
+        self.telnet_cmd.grid(row=9, column=0, padx=6, pady=4)
+        self.telnet_cmd.bind("<Return>", lambda e: self.on_telnet_send())
+        tk.Button(self, text="Kirim Perintah", command=self.on_telnet_send).grid(row=9, column=1, padx=6, pady=4)
+        tk.Button(self, text="Clear Terminal", command=lambda: self.log.delete("1.0", "end")).grid(row=10, column=0, padx=6, pady=4)
+        self.telnet = None
         self.log = scrolledtext.ScrolledText(self, height=20, width=78)
-        self.log.grid(row=7, column=0, columnspan=2, padx=6, pady=6)
+        self.log.grid(row=11, column=0, columnspan=2, padx=6, pady=6)
         self.say("Peringatan: cocokkan model + versi hardware di stiker unit dengan file firmware.")
         self.say("Cara pakai: 1) isi IP + login, 2) CEK UNLOCK MENU MODEM, 3) FLASH FIRMWARE atau UPLOAD KONFIGURASI.")
 
