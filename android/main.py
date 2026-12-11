@@ -8,6 +8,7 @@ from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
+from kivy.uix.spinner import Spinner
 from kivy.clock import Clock
 
 
@@ -17,6 +18,8 @@ class Main(BoxLayout):
         self.ip = TextInput(text="192.168.1.1", multiline=False, size_hint_y=None, height=90)
         self.user = TextInput(text="admin", multiline=False, size_hint_y=None, height=90)
         self.pw = TextInput(password=True, multiline=False, size_hint_y=None, height=90)
+        self.mode = Spinner(text="Wireless (WiFi ONT)", values=["Wireless (WiFi ONT)", "Kabel LAN (USB-OTG Ethernet)"], size_hint_y=None, height=90)
+        self.add_widget(self.mode)
         for w in (self.ip, self.user, self.pw):
             self.add_widget(w)
         for label, fn in [("DETEKSI PERANGKAT", self.detect),
@@ -43,7 +46,8 @@ class Main(BoxLayout):
         try:
             from flasher import login_webui
             from device_detect import detect_device
-            c = self.client(); self.say("Login: " + login_webui(c))
+            c = self.client(); self.say("Mode: " + self.mode.text)
+            self.say("Login: " + login_webui(c))
             self.say(detect_device(c)["laporan"])
         except Exception as e:
             self.say(f"Gagal: {e}")

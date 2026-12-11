@@ -9,7 +9,7 @@ requirements = python3,kivy,requests,urllib3,certifi,charset-normalizer,idna,ope
 orientation = portrait
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
 android.api = 33
-android.minapi = 24
-android.archs = arm64-v8a
+android.minapi = 21
+android.archs = arm64-v8a, armeabi-v7a
 [buildozer]
 log_level = 2
