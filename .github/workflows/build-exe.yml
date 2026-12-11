@@ -22,10 +22,17 @@ jobs:
         with:
           name: FiberHomeFlasher-exe
           path: dist/FiberHomeFlasher.exe
-      - name: Publish exe to GitHub Release
+      - name: Publish exe to GitHub Release V7
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5-rp4742
-          name: FiberHome Flash & Unlock v5 (RP4742)
-          body: Aplikasi Windows untuk flash firmware, upload konfigurasi, cek unlock menu, investigasi RP4742, laporan kompatibilitas, dan inspeksi file config ONT FiberHome.
+          tag_name: v7-rp4742
+          name: Universal FiberHome Flasher V7 (RP4742)
+          body: |
+            V7 Universal FiberHome Flasher.
+            Commit: ${{ github.sha }}
+            Perubahan: deteksi perangkat, adapter multi-model + RP4742,
+            Telnet Manager multi-sesi, Opsi 6 Advanced Access Engine,
+            ACL Manager, Firmware Binary Analyzer, laporan kompatibilitas.
+            Status perangkat fisik RP4742: UNKNOWN / NOT TESTED sampai
+            pengujian langsung selesai. Release stabil v5-rp4742 dipertahankan.
           files: dist/FiberHomeFlasher.exe
