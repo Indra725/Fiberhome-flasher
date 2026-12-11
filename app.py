@@ -11,7 +11,7 @@ from flasher import (OntClient, find_form, inspect_firmware, load_config,
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("FiberHome Flash & Unlock - DaffiyaNet")
+        self.title("Universal FiberHome Flasher - DaffiyaNet")
         self.geometry("640x520")
         self.config_data = load_config()
         self.firmware = None
@@ -42,8 +42,8 @@ class App(tk.Tk):
         tk.Button(self, text="CEK UNLOCK MENU MODEM", command=self.on_unlock, bg="#1565c0", fg="white").grid(row=5, column=0, padx=6, pady=6)
         tk.Button(self, text="UPLOAD KONFIGURASI", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
 
-        tk.Button(self, text="LAPORAN KOMPATIBILITAS", command=self.on_compat).grid(row=6, column=0, padx=6, pady=6)
-        tk.Button(self, text="INSPEKSI FILE CONFIG", command=self.on_inspect_config).grid(row=6, column=1, padx=6, pady=6)
+        tk.Button(self, text="DETEKSI PERANGKAT", command=self.on_detect_device, bg="#2e7d32", fg="white").grid(row=6, column=0, padx=6, pady=6)
+        tk.Button(self, text="CEK FIRMWARE + KOMPATIBILITAS", command=self.on_firmware_check).grid(row=6, column=1, padx=6, pady=6)
 
         # --- Terminal Telnet (administrasi perangkat milik pengguna) ---
         tk.Label(self, text="Port Telnet:").grid(row=7, column=0, sticky="e", padx=6, pady=4)
@@ -204,6 +204,29 @@ class App(tk.Tk):
         def job():
             from config_inspect import inspect_usrconfig
             self.say(inspect_usrconfig(path)["laporan"])
+        self.run_async(job)
+
+
+    def on_detect_device(self):
+        def job():
+            from device_detect import detect_device
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            info = detect_device(client)
+            self.device_model = info["model"]
+            self.say(info["laporan"])
+        self.run_async(job)
+
+    def on_firmware_check(self):
+        path = filedialog.askopenfilename(title="Pilih file firmware")
+        if not path:
+            return
+        def job():
+            from firmware_manager import firmware_report
+            model = getattr(self, "device_model", None)
+            if model == "TIDAK DIKETAHUI":
+                model = None
+            self.say(firmware_report(path, model)["laporan"])
         self.run_async(job)
 
     def on_unlock(self):
