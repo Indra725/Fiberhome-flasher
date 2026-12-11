@@ -11,7 +11,7 @@ from flasher import (OntClient, find_form, inspect_firmware, load_config,
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("FiberHome Firmware Flasher - DaffiyaNet")
+        self.title("FiberHome Flash & Unlock - DaffiyaNet")
         self.geometry("640x520")
         self.config_data = load_config()
         self.firmware = None
@@ -31,21 +31,23 @@ class App(tk.Tk):
         self.pass_entry = tk.Entry(self, width=22, show="*")
         self.pass_entry.grid(row=2, column=1, sticky="w")
 
-        tk.Button(self, text="1. Cek Koneksi", command=self.on_check).grid(row=3, column=0, padx=6, pady=6)
-        tk.Button(self, text="2. Backup Config Dulu", command=self.on_backup).grid(row=3, column=1, padx=6, pady=6)
+        tk.Button(self, text="1. CEK PORT & MENU UNIT", command=self.on_diag).grid(row=3, column=0, padx=6, pady=6)
+        tk.Button(self, text="INVESTIGASI RP4772 (menu+ACL+endpoint)", command=self.on_probe, bg="#6a1b9a", fg="white").grid(row=3, column=1, padx=6, pady=6)
         tk.Button(self, text="3. Pilih File Firmware", command=self.on_pick).grid(row=4, column=0, padx=6, pady=6)
         self.flash_btn = tk.Button(
             self, text="4. FLASH FIRMWARE", command=self.on_flash,
             state="disabled", bg="#b00020", fg="white",
         )
         self.flash_btn.grid(row=4, column=1, padx=6, pady=6)
-        tk.Button(self, text="Deteksi Form Upload di ONT", command=self.on_detect).grid(row=5, column=0, padx=6, pady=6)
-        tk.Button(self, text="Upload Konfigurasi", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
+        tk.Button(self, text="CEK UNLOCK MENU MODEM", command=self.on_unlock, bg="#1565c0", fg="white").grid(row=5, column=0, padx=6, pady=6)
+        tk.Button(self, text="UPLOAD KONFIGURASI", command=self.on_upload_config).grid(row=5, column=1, padx=6, pady=6)
 
+        tk.Button(self, text="LAPORAN KOMPATIBILITAS", command=self.on_compat).grid(row=6, column=0, padx=6, pady=6)
+        tk.Button(self, text="INSPEKSI FILE CONFIG", command=self.on_inspect_config).grid(row=6, column=1, padx=6, pady=6)
         self.log = scrolledtext.ScrolledText(self, height=20, width=78)
-        self.log.grid(row=6, column=0, columnspan=2, padx=6, pady=6)
+        self.log.grid(row=7, column=0, columnspan=2, padx=6, pady=6)
         self.say("Peringatan: cocokkan model + versi hardware di stiker unit dengan file firmware.")
-        self.say("Urutan wajib: cek koneksi -> backup config -> pilih firmware -> flash.")
+        self.say("Cara pakai: 1) isi IP + login, 2) CEK UNLOCK MENU MODEM, 3) FLASH FIRMWARE atau UPLOAD KONFIGURASI.")
 
     def say(self, text):
         self.log.insert("end", text + "\n")
@@ -147,6 +149,54 @@ class App(tk.Tk):
                     self.say(f"Form {f.kind}: {f.action} (field {f.file_field})")
             except Exception as exc:
                 self.say(f"Deteksi gagal: {exc}")
+        self.run_async(job)
+
+
+
+    def on_diag(self):
+        def job():
+            from diag import diagnose
+            ip = self.ip_entry.get().strip()
+            self.say(diagnose(ip)["laporan"])
+        self.run_async(job)
+
+
+    def on_probe(self):
+        def job():
+            from rp4772 import probe_rp4772
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            result = probe_rp4772(client, "log_probe_rp4772.txt")
+            self.say(result["laporan"])
+            self.say("Log tersimpan: log_probe_rp4772.txt")
+        self.run_async(job)
+
+
+    def on_compat(self):
+        def job():
+            from compat import compatibility_report
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            self.say(compatibility_report(client))
+            self.say("Tersimpan: laporan_kompatibilitas_rp4772.md")
+        self.run_async(job)
+
+    def on_inspect_config(self):
+        path = filedialog.askopenfilename(title="Pilih file config usrconfig_conf")
+        if not path:
+            return
+        def job():
+            from config_inspect import inspect_usrconfig
+            self.say(inspect_usrconfig(path)["laporan"])
+        self.run_async(job)
+
+    def on_unlock(self):
+        def job():
+            from unlock import check_unlock
+            client = self.client()
+            self.say("Login: " + login_webui(client))
+            status = check_unlock(client)
+            self.say(status["laporan"])
         self.run_async(job)
 
     def on_upload_config(self):
