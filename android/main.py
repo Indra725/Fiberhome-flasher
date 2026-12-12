@@ -73,10 +73,11 @@ class Main(BoxLayout):
                 ("CEK PORT + UNLOCK MENU", GREEN, self.diag),
                 ("INVESTIGASI RP4742", ORANGE, self.probe),
                 ("OPSI 6: TELNET RECOVERY", PURPLE, self.recovery),
-                ("BACA KONFIGURASI TERENKRIPSI", TEAL, self.pick_config)]:
+                ("BACA + EDIT KONFIGURASI", TEAL, self.pick_config),
+                ("TELNET MANUAL", (0.85, 0.2, 0.2, 1), self.telnet_popup)]:
             b = ColorButton(color, text=label, size_hint_y=None, height=104)
-            if fn is self.pick_config:
-                b.bind(on_press=lambda _b: self.pick_config())
+            if fn in (self.pick_config, self.telnet_popup):
+                b.bind(on_press=lambda _b, f=fn: f())
             else:
                 b.bind(on_press=lambda _b, f=fn: threading.Thread(target=f, daemon=True).start())
             self.add_widget(b)
@@ -119,7 +120,7 @@ class Main(BoxLayout):
 
     def diag(self):
         try:
-            from diag import check_ports
+            from diag import diagnose as check_ports
             from unlock import check_unlock
             self.say(str(check_ports(self.ip.text.strip())))
             self.say(str(check_unlock(self.client())))
@@ -128,14 +129,15 @@ class Main(BoxLayout):
 
     def probe(self):
         try:
-            from rp4772 import probe
+            from rp4772 import probe_rp4772 as probe
             self.say(str(probe(self.client())))
         except Exception as e:
             self.say("Gagal investigasi: " + str(e))
 
     def recovery(self):
         try:
-            from access_recovery import recover
+            from access_recovery import analyze_access as _recover
+            recover = lambda c: _recover(c, self.ip.text.strip())
             self.say(str(recover(self.client())))
         except Exception as e:
             self.say("Gagal opsi 6: " + str(e))
@@ -174,8 +176,80 @@ class Main(BoxLayout):
                          "atau kunci XOR-nya berbeda.")
                 return
             self.say(summarize_config(text))
+            Clock.schedule_once(lambda _dt: self.edit_config(text, path))
         except Exception as e:
             self.say("Gagal membaca konfigurasi: " + str(e))
+
+
+    def edit_config(self, text, path):
+        box = BoxLayout(orientation="vertical", spacing=10, padding=10)
+        editor = TextInput(text=text, font_size="13sp")
+        box.add_widget(editor)
+        row = BoxLayout(size_hint_y=None, height=90, spacing=10)
+        popup = Popup(title="Edit konfigurasi (hati-hati)", content=box, size_hint=(0.97, 0.95))
+        save = ColorButton(GREEN, text="SIMPAN TERENKRIPSI")
+        cancel = ColorButton((0.5, 0.5, 0.55, 1), text="TUTUP")
+        cancel.bind(on_press=lambda *_: popup.dismiss())
+        def do_save(*_):
+            popup.dismiss()
+            threading.Thread(target=self.save_config, args=(editor.text, path), daemon=True).start()
+        save.bind(on_press=do_save)
+        row.add_widget(save); row.add_widget(cancel); box.add_widget(row)
+        popup.open()
+
+    def save_config(self, text, orig_path):
+        try:
+            data = open(orig_path, "rb").read()
+            start = find_xor_start(data)
+            blob = encrypt_usrconfig(text, data, start)
+            out = "/sdcard/Download/usrconfig_conf_edited.bin"
+            open(out, "wb").write(blob)
+            back = decrypt_usrconfig(blob)
+            ok = back is not None and back.strip() == text.strip()
+            self.say("Konfigurasi tersimpan: " + out)
+            self.say("Verifikasi dekripsi ulang: " + ("COCOK" if ok else "TIDAK COCOK"))
+            self.say("Upload lewat menu resmi ONT. Backup file asli dulu.")
+        except Exception as e:
+            self.say("Gagal menyimpan konfigurasi: " + str(e))
+
+    def telnet_popup(self):
+        box = BoxLayout(orientation="vertical", spacing=10, padding=10)
+        info = Label(text="Telnet manual ke %s port 23. Ketik username/password/perintah sendiri." % self.ip.text,
+                     size_hint_y=None, height=80, color=(1, 1, 1, 1))
+        box.add_widget(info)
+        term = Label(text="", valign="top", halign="left", size_hint_y=None, color=(0.8, 1, 0.8, 1))
+        term.bind(texture_size=term.setter("size"))
+        sv = ScrollView(); sv.add_widget(term); box.add_widget(sv)
+        cmd = TextInput(hint_text="Ketik di sini lalu KIRIM", multiline=False, size_hint_y=None, height=84)
+        box.add_widget(cmd)
+        row = BoxLayout(size_hint_y=None, height=90, spacing=10)
+        popup = Popup(title="Telnet Manual", content=box, size_hint=(0.97, 0.95))
+        from telnet_client import TelnetClient
+        def on_out(t):
+            Clock.schedule_once(lambda _dt: setattr(term, "text", term.text + t))
+        def on_status(st):
+            Clock.schedule_once(lambda _dt: setattr(term, "text", term.text + "\n[" + st + "]\n"))
+        client = TelnetClient(on_out, on_status)
+        conn = ColorButton(BLUE, text="CONNECT")
+        send = ColorButton(GREEN, text="KIRIM")
+        close = ColorButton((0.5, 0.5, 0.55, 1), text="TUTUP")
+        def do_conn(*_):
+            def run():
+                try:
+                    client.connect(self.ip.text.strip(), 23)
+                except Exception as e:
+                    on_out("\nGagal connect: %s (port 23 tertutup? cek CEK PORT dulu)\n" % e)
+            threading.Thread(target=run, daemon=True).start()
+        def do_send(*_):
+            try:
+                client.send_line(cmd.text); cmd.text = ""
+            except Exception as e:
+                on_out("\nGagal kirim: %s\n" % e)
+        conn.bind(on_press=do_conn); send.bind(on_press=do_send)
+        close.bind(on_press=lambda *_: popup.dismiss())
+        row.add_widget(conn); row.add_widget(send); row.add_widget(close)
+        box.add_widget(row)
+        popup.open()
 
 
 def decrypt_usrconfig(data):
@@ -194,6 +268,41 @@ def decrypt_usrconfig(data):
         except Exception:
             continue
     return None
+
+
+def find_xor_start(data):
+    for start in range(0x100):
+        if (data[0] ^ start) == 0x1f and (data[1] ^ ((start + 1) & 0xFF)) == 0x8b:
+            return start
+    return 0x27
+
+
+def encrypt_usrconfig(text, orig_data, start):
+    plain = bytes(b ^ ((start + i) & 0xFF) for i, b in enumerate(orig_data))
+    members = []
+    try:
+        tf = tarfile.open(fileobj=io.BytesIO(gzip.decompress(plain)))
+        for m in tf.getmembers():
+            members.append((m, tf.extractfile(m).read() if m.isfile() else None))
+    except Exception:
+        members = []
+    buf = io.BytesIO()
+    tf = tarfile.open(fileobj=buf, mode="w")
+    raw = text.encode("utf-8")
+    done = False
+    for m, content in members:
+        if "usrconfig_conf" in m.name:
+            info = tarfile.TarInfo(m.name); info.size = len(raw); info.mtime = m.mtime; info.mode = m.mode
+            tf.addfile(info, io.BytesIO(raw)); done = True
+        elif content is not None:
+            info = tarfile.TarInfo(m.name); info.size = len(content); info.mtime = m.mtime; info.mode = m.mode
+            tf.addfile(info, io.BytesIO(content))
+    if not done:
+        info = tarfile.TarInfo("usrconfig_conf"); info.size = len(raw)
+        tf.addfile(info, io.BytesIO(raw))
+    tf.close()
+    gz = gzip.compress(buf.getvalue(), compresslevel=9, mtime=0)
+    return bytes(b ^ ((start + i) & 0xFF) for i, b in enumerate(gz))
 
 
 SENSITIVE = ("password", "passwd", "psk", "key", "secret", "pin")
