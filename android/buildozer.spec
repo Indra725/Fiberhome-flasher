@@ -17,3 +17,4 @@ android.sdk_path = /home/runner/android-sdk
 android.ndk_path = /home/runner/android-sdk/ndk/25.2.9519653
 [buildozer]
 log_level = 2
+p4a.branch = v2024.01.21
