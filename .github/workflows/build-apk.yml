@@ -25,6 +25,7 @@ jobs:
           curl -sL -o cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
           unzip -q cmdtools.zip
           mv cmdline-tools $HOME/android-sdk/cmdline-tools/latest
+          ln -s $HOME/android-sdk/cmdline-tools/latest $HOME/android-sdk/tools
           yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/android-sdk --licenses
           $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/android-sdk "platform-tools" "platforms;android-33" "build-tools;34.0.0" "ndk;25.2.9519653"
       - name: Install buildozer
